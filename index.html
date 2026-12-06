@@ -1,0 +1,247 @@
+
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>نبرد قلمروها آنلاین</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:dark;--bg:#10151d;--panel:#192330;--line:#2b3a4b;--text:#eef4fb;--muted:#9eacbb;--accent:#f39a38}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif}
+header{height:50px;padding:8px 12px;background:#151e29;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+h1{font-size:15px;margin:0}#net{font-size:10px;color:#a9bdce}
+main{height:calc(100dvh - 50px);display:flex;flex-direction:column}#map{flex:1;min-height:240px;background:#101e2b}
+.panel{padding:9px;background:var(--panel);border-top:1px solid var(--line);display:grid;gap:7px;max-height:48%;overflow:auto}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.stat{background:#111a24;border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center}.stat small{display:block;color:var(--muted);font-size:9px}.stat b{font-size:13px}
+button,select,input{background:#263648;color:var(--text);border:1px solid #3b5066;border-radius:8px;padding:8px;font:inherit;font-size:11px;min-width:0}
+button.primary{background:#8b4b13;border-color:#bd6b1e}button:disabled{opacity:.4}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+#selected{font-size:11px;color:#d8e4f0}
+.box{background:#111a24;border:1px solid var(--line);border-radius:8px;padding:8px}
+label{font-size:10px;color:var(--muted);display:block;margin-bottom:4px}
+#log{font-size:10px;color:#bdcbd8;line-height:1.7;max-height:50px;overflow:auto}
+.small{font-size:9px;color:var(--muted);line-height:1.5}
+#players{font-size:10px;line-height:1.8}
+.leaflet-container{background:#101e2b;touch-action:pan-x pan-y}.leaflet-control-attribution{display:none}
+@media(min-width:850px){main{display:grid;grid-template-columns:1fr 320px;height:calc(100vh - 50px)}.panel{max-height:none;border-top:0;border-right:1px solid var(--line);align-content:start}.stats{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>🌍 نبرد قلمروها</h1><div id="net">حالت تک‌نفره · نسخه آزمایشی</div></header>
+<main>
+<div id="map"></div>
+<section class="panel">
+ <div class="stats">
+  <div class="stat"><small>⭐ امتیاز</small><b id="score">۰</b></div>
+  <div class="stat"><small>🪙 منابع</small><b id="resources">۱۰۰</b></div>
+  <div class="stat"><small>🗺️ قلمروها</small><b id="territories">۱</b></div>
+ </div>
+ <div id="selected">در حال دریافت نقشه کشورها...</div>
+ <div class="row"><button id="claim" class="primary" disabled>گسترش قلمرو · ۳۰ منبع</button><button id="endTurn">پایان نوبت</button></div>
+ <div class="box">
+  <div class="row">
+   <div><label>تعداد رقبای هوش مصنوعی</label><select id="aiCount"><option>3</option><option selected>5</option><option>8</option><option>12</option></select></div>
+   <div><label>سطح سختی</label><select id="difficulty"><option value="easy">Easy · آسان</option><option value="medium" selected>Medium · متوسط</option><option value="hard">Hard · سخت</option><option value="impossible">Impossible · بسیار سخت</option></select></div>
+  </div>
+  <button id="restart" style="width:100%;margin-top:7px">شروع بازی جدید با تنظیمات بالا</button>
+  <div class="small">هوش مصنوعی‌ها در هر نوبت قلمرو گسترش می‌دهند. سطح سختی سرعت و تعداد گسترش آن‌ها را تغییر می‌دهد.</div>
+ </div>
+ <div class="box">
+  <b style="font-size:11px">🌐 بازی با دوستان (آزمایشی P2P)</b>
+  <div class="row" style="margin-top:7px"><button id="host" class="primary">ساخت اتاق</button><input id="room" placeholder="کد اتاق"><button id="join">ورود</button></div>
+  <div id="roomInfo" class="small" style="margin-top:6px">برای بازی آنلاین، هر دو بازیکن باید این صفحه را با اینترنت باز کنند.</div>
+ </div>
+ <div class="box"><b style="font-size:11px">🤝 دیپلماسی و صلح</b>
+  <label style="margin-top:7px">بازیکن هدف</label><select id="diplomacyTarget"><option value="">انتخاب بازیکن</option></select>
+  <div class="row" style="margin-top:7px"><button id="peaceRequest">درخواست صلح</button><button id="peaceAccept">پذیرش صلح</button></div>
+  <div class="row"><button id="betray" class="primary">پایان اتحاد / خیانت</button></div>
+  <div id="diplomacyStatus" class="small">هنوز اتحادی برقرار نیست.</div>
+  <div class="small">مدت صلح: ۵ دقیقه · انقضای درخواست: ۲۰ ثانیه · فاصله درخواست مجدد: ۳۰ ثانیه · نشان خیانت: ۳۰ ثانیه</div>
+ </div>
+ <div class="box"><b style="font-size:11px">بازیکنان</b><div id="players">شما و رقبای هوش مصنوعی</div></div>
+ <div class="box"><b style="font-size:11px">گزارش بازی</b><div id="log">برای انتخاب کشور روی نقشه بزن.</div></div>
+ <div class="small">نقشه و ارتباط آنلاین به اینترنت نیاز دارند. بازی آنلاین از اتصال همتا‌به‌همتا استفاده می‌کند و ممکن است در بعضی شبکه‌ها یا مرورگرها وصل نشود. این نسخه نمونه اولیه است.</div>
+</section>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), fa=n=>Math.max(0,Math.floor(n)).toLocaleString('fa-IR');
+const map=L.map('map',{preferCanvas:true,zoomControl:true,fadeAnimation:false,zoomAnimation:false,markerZoomAnimation:false}).setView([22,10],2);
+const colors=['#2586c7','#d17b35','#7c61c9','#2d9b75','#b64f70','#a08a36','#2c9ca5','#aa5c9a','#7c9b39','#a66b45','#536bc4','#c15e57'];
+const AI_LEVELS={easy:{interval:5,claims:1,bonus:0},medium:{interval:3,claims:1,bonus:0},hard:{interval:2,claims:2,bonus:10},impossible:{interval:1,claims:2,bonus:20}};
+let features=[],layerById=new Map(),owner={},players=[],selected=null,resources=100,score=0,turn=0,aiCount=5,difficulty='medium',gameReady=false;
+let peer=null,connections=[],isHost=false,online=false,myPid='p0',roomCode='';
+const PEACE_MS=5*60*1000, REQUEST_MS=20*1000, REQUEST_COOLDOWN=30*1000, BETRAYAL_MS=30*1000, TRADE_LOCK_MS=5*60*1000;
+let alliance=null,pendingPeace=null,lastPeaceRequest={},betrayalUntil={},tradeBlockedUntil={};
+
+function log(s){$('log').textContent=s+' · '+$('log').textContent;$('log').textContent=$('log').textContent.slice(0,450)}
+function playerColor(pid){const p=players.find(x=>x.id===pid);return p?p.color:'#536273'}
+function countryName(f){return f.properties.ADMIN||f.properties.name||String(f.id)}
+function style(f){const pid=owner[String(f.id)];return{color:'#8797a7',weight:.65,fillColor:pid?playerColor(pid):'#314253',fillOpacity:pid?.82:.52}}
+function repaint(){if(window.countryLayer)countryLayer.setStyle(style)}
+function stats(){ $('score').textContent=fa(score);$('resources').textContent=fa(resources);$('territories').textContent=fa(Object.values(owner).filter(x=>x===myPid).length);$('claim').disabled=!selected||!!owner[selected]||resources<30; }
+function selectCountry(id){selected=id;const f=features.find(x=>String(x.id)===id);$('selected').textContent=f?(countryName(f)+(owner[id]?' · صاحب: '+(players.find(p=>p.id===owner[id])?.name||'رقیب'):' · آزاد')):'کشور انتخاب شد';stats();}
+function setPlayersUI(){
+ $('players').innerHTML=players.map(p=>`<span style="color:${p.color}">●</span> ${p.name} ${p.ai?'(هوش مصنوعی)':'(بازیکن)'}`).join('<br>');
+ const target=$('diplomacyTarget'),old=target.value;target.innerHTML='<option value="">انتخاب بازیکن</option>'+players.filter(p=>p.id!==myPid&&!p.ai).map(p=>`<option value="${p.id}">${p.name}</option>`).join('');if(players.some(p=>p.id===old))target.value=old;
+ updateDiplomacyUI();
+}
+function otherHuman(){return players.find(p=>p.id===$('diplomacyTarget').value&&!p.ai)}
+function activeAlliance(){return alliance&&alliance.expiresAt>Date.now()&&(alliance.a===myPid||alliance.b===myPid)?alliance:null}
+function updateDiplomacyUI(){
+ const now=Date.now(),a=activeAlliance(),incoming=pendingPeace&&pendingPeace.to===myPid&&pendingPeace.expiresAt>now;
+ let msg='هنوز اتحادی برقرار نیست.';
+ if(a){const other=players.find(p=>p.id===(a.a===myPid?a.b:a.a));msg=`صلح با ${other?.name||'بازیکن'} · ${fa(Math.ceil((a.expiresAt-now)/1000))} ثانیه باقی‌مانده`;}
+ else if(incoming){const from=players.find(p=>p.id===pendingPeace.from);msg=`درخواست صلح از ${from?.name||'بازیکن'} · ${fa(Math.ceil((pendingPeace.expiresAt-now)/1000))} ثانیه`}
+ const until=betrayalUntil[myPid]||0;if(until>now)msg+=` · نشان خیانت: ${fa(Math.ceil((until-now)/1000))} ثانیه`;
+ const lock=tradeBlockedUntil[myPid]||0;if(lock>now)msg+=` · محدودیت تجارت: ${fa(Math.ceil((lock-now)/1000))} ثانیه`;
+ $('diplomacyStatus').textContent=msg;
+ const target=otherHuman(),cool=lastPeaceRequest[myPid]||0;
+ $('peaceRequest').disabled=!online||!target||!!a||now<cool;
+ $('peaceAccept').disabled=!online||!incoming||!!a;
+ $('betray').disabled=!online||!a;
+}
+function sendDiplomacy(action,target){const packet={type:'DIPLOMACY',action,target};if(isHost)handleDiplomacy(myPid,packet);else send(packet)}
+function handleDiplomacy(actor,d){
+ const now=Date.now(),target=d.target;
+ if(!players.some(p=>p.id===actor&&!p.ai)||!players.some(p=>p.id===target&&!p.ai)||actor===target)return;
+ if(d.action==='REQUEST'){
+  if(alliance&&alliance.expiresAt>now)return;
+  if(now<(lastPeaceRequest[actor]||0))return;
+  lastPeaceRequest[actor]=now+REQUEST_COOLDOWN;pendingPeace={from:actor,to:target,expiresAt:now+REQUEST_MS};
+  log('درخواست صلح ارسال شد؛ ۲۰ ثانیه برای پاسخ فرصت هست.');
+ }else if(d.action==='ACCEPT'){
+  if(!pendingPeace||pendingPeace.to!==actor||pendingPeace.from!==target||pendingPeace.expiresAt<=now)return;
+  alliance={a:actor,b:target,expiresAt:now+PEACE_MS};pendingPeace=null;log('اتحاد صلح برای ۵ دقیقه برقرار شد.');
+ }else if(d.action==='BETRAY'){
+  if(!alliance||alliance.expiresAt<=now||![alliance.a,alliance.b].includes(actor)||!([alliance.a,alliance.b].includes(target)))return;
+  alliance=null;pendingPeace=null;betrayalUntil[actor]=now+BETRAYAL_MS;tradeBlockedUntil[actor]=now+TRADE_LOCK_MS;
+  log('اتحاد با خیانت پایان یافت؛ نشان خیانت و محدودیت تجارت فعال شد.');
+ }
+ updateDiplomacyUI();broadcast();
+}
+$('peaceRequest').onclick=()=>{const p=otherHuman();if(p)sendDiplomacy('REQUEST',p.id)};
+$('peaceAccept').onclick=()=>{if(pendingPeace)sendDiplomacy('ACCEPT',pendingPeace.from)};
+$('betray').onclick=()=>{const a=activeAlliance();if(a)sendDiplomacy('BETRAY',a.a===myPid?a.b:a.a)};
+
+function updateState(){repaint();stats();setPlayersUI()}
+function pickFree(){const free=features.filter(f=>!owner[String(f.id)]);return free.length?free[Math.floor(Math.random()*free.length)]:null}
+function addOwner(f,pid){if(!f)return;owner[String(f.id)]=pid}
+function startGame(){
+ aiCount=+$('aiCount').value;difficulty=$('difficulty').value;owner={};score=0;resources=100;turn=0;selected=null;
+ players=[{id:myPid,name:'شما',color:colors[0],ai:false}];
+ for(let i=0;i<aiCount;i++)players.push({id:'ai'+i,name:'رقیب '+(i+1),color:colors[(i+1)%colors.length],ai:true});
+ const starts=[...features].sort(()=>Math.random()-.5);
+ players.forEach((p,i)=>addOwner(starts[i],p.id));
+ selected=String(starts[0].id);
+ log('بازی جدید آغاز شد؛ سطح سختی: '+difficulty);
+ updateState();selectCountry(selected);
+}
+function aiStep(){
+ const level=AI_LEVELS[difficulty];
+ players.filter(p=>p.ai).forEach(p=>{
+  const tries=level.claims+(Math.random()<.25?1:0);
+  for(let j=0;j<tries;j++){
+   const f=pickFree();if(!f)break;addOwner(f,p.id);
+  }
+ });
+}
+function endTurn(){
+ if(!gameReady)return;
+ turn++;resources=Math.min(9999,resources+12+Math.floor(Object.values(owner).filter(x=>x===myPid).length*1.5));
+ if(!online||isHost)aiStep();
+ updateState();log('نوبت '+turn+' تمام شد.');
+ if(online&&isHost)broadcast();
+}
+$('claim').onclick=()=>{
+ if(!selected||owner[selected]||resources<30)return;
+ if(online&&!isHost){send({type:'CLAIM',country:selected});return}
+ resources-=30;owner[selected]=myPid;score+=100;log('قلمرو جدید تصرف شد.');updateState();
+ if(online)broadcast();
+};
+$('endTurn').onclick=()=>{if(online&&!isHost){send({type:'END'});return}endTurn()};
+$('restart').onclick=()=>{if(!gameReady)return;if(online&&!isHost){log('فقط میزبان می‌تواند بازی را از نو شروع کند.');return}startGame();if(online)broadcast()};
+$('aiCount').onchange=()=>{};$('difficulty').onchange=()=>{};
+
+function statePacket(){return{type:'STATE',owner,resources,score,turn,players,selected,alliance,pendingPeace,lastPeaceRequest,betrayalUntil,tradeBlockedUntil}}
+function broadcast(){const data=statePacket();connections.forEach(c=>{try{c.send(data)}catch(e){}})}
+function send(data){if(!connections.length){log('اتصال آنلاین برقرار نیست.');return}connections[0].send(data)}
+function connectHandlers(conn){
+ connections.push(conn);
+ conn.on('data',data=>{
+  if(isHost){
+   if(data.type==='JOIN'){const p={id:'u'+Math.random().toString(36).slice(2,8),name:'بازیکن مهمان',color:colors[(players.length)%colors.length],ai:false};conn.playerId=p.id;players.push(p);const free=pickFree();addOwner(free,p.id);conn.send({...statePacket(),yourId:p.id});broadcast();log('بازیکن جدید وارد اتاق شد.')}
+   if(data.type==='CLAIM'&&conn.playerId&&data.country&&!owner[data.country]&&resources>=30){resources-=30;owner[data.country]=conn.playerId;broadcast()}
+   if(data.type==='END'){endTurn()}
+   if(data.type==='DIPLOMACY')handleDiplomacy(conn.playerId,data)
+  }else if(data.type==='STATE'){applyState(data)}
+ });
+ conn.on('close',()=>{connections=connections.filter(c=>c!==conn);log('ارتباط یک بازیکن قطع شد.')});
+}
+function applyState(d){owner=d.owner||owner;resources=d.resources??resources;score=d.score??score;turn=d.turn??turn;players=d.players||players;alliance=d.alliance??alliance;pendingPeace=d.pendingPeace??pendingPeace;lastPeaceRequest=d.lastPeaceRequest||lastPeaceRequest;betrayalUntil=d.betrayalUntil||betrayalUntil;tradeBlockedUntil=d.tradeBlockedUntil||tradeBlockedUntil;if(d.yourId)myPid=d.yourId;updateState();if(d.selected)selectCountry(d.selected);updateDiplomacyUI()}
+function createPeer(id){
+ return new Promise((resolve,reject)=>{
+  const p=new Peer(id,{host:'0.peerjs.com',port:443,path:'/',secure:true,debug:1});
+  p.on('open',()=>resolve(p));p.on('error',reject);
+ });
+}
+$('host').onclick=async()=>{
+ if(!gameReady){log('ابتدا منتظر بارگذاری نقشه بمان.');return}
+ try{
+  if(peer)peer.destroy();roomCode='front-'+Math.random().toString(36).slice(2,7);
+  peer=await createPeer(roomCode);isHost=true;online=true;
+  peer.on('connection',connectHandlers);
+  $('room').value=roomCode;$('roomInfo').textContent='کد اتاق را برای دوستت بفرست: '+roomCode;
+  $('net').textContent='میزبان آنلاین · '+roomCode;log('اتاق آنلاین ساخته شد.');
+ }catch(e){$('roomInfo').textContent='ساخت اتاق ناموفق بود؛ ممکن است سرویس ارتباطی در دسترس نباشد.';log('خطا در اتصال آنلاین.')}
+};
+$('join').onclick=async()=>{
+ const code=$('room').value.trim();if(!code){$('roomInfo').textContent='کد اتاق را وارد کن.';return}
+ try{
+  if(peer)peer.destroy();peer=await createPeer();isHost=false;online=true;
+  const conn=peer.connect(code,{reliable:true});connections=[conn];
+  conn.on('open',()=>{conn.send({type:'JOIN'});$('roomInfo').textContent='به اتاق وصل شدی: '+code;$('net').textContent='آنلاین · مهمان';});
+  conn.on('data',d=>{if(d.type==='STATE')applyState(d)});
+  conn.on('error',()=>{$('roomInfo').textContent='اتصال برقرار نشد؛ کد اتاق و اینترنت را بررسی کن.'});
+ }catch(e){$('roomInfo').textContent='اتصال ناموفق بود؛ شبکه ممکن است اتصال همتا‌به‌همتا را محدود کرده باشد.'}
+};
+
+// تایمر اصلاح‌شده انقضای درخواست صلح و اتحاد
+setInterval(()=>{
+  const now=Date.now();
+  let changed=false;
+
+  if(isHost){
+    if(pendingPeace && pendingPeace.expiresAt<=now){
+      pendingPeace=null;
+      changed=true;
+      log('مهلت درخواست صلح تمام شد.');
+    }
+
+    if(alliance && alliance.expiresAt<=now){
+      alliance=null;
+      changed=true;
+      log('مدت اتحاد به پایان رسید.');
+    }
+
+    if(changed) broadcast();
+  }
+
+  updateDiplomacyUI();
+},1000);
+
+fetch('https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson')
+.then(r=>{if(!r.ok)throw Error('map');return r.json()})
+.then(data=>{
+ features=data.features.filter(f=>f.properties.ADMIN!=='Antarctica');
+ window.countryLayer=L.geoJSON(features,{style,onEachFeature:(f,l)=>{const id=String(f.id??f.properties.ISO_A3??countryName(f));l.on('click',()=>selectCountry(id));}}).addTo(map);
+ // Normalize IDs and retain only stable feature identifiers.
+ features.forEach(f=>{f.id=String(f.id??f.properties.ISO_A3??countryName(f));});
+ gameReady=true;startGame();$('net').textContent='آماده · تک‌نفره';log('نقشه کشورها بارگذاری شد.');
+}).catch(()=>{$('selected').textContent='نقشه دریافت نشد؛ اینترنت را بررسی و صفحه را تازه‌سازی کن.'});
+</script>
+</body>
+</html>
